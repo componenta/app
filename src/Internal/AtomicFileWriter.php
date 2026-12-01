@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Componenta\App\Internal;
 
+use Componenta\Stdlib\Exception\FileWriteCleanupException;
+use Componenta\Stdlib\Exception\FileWriteExceptionInterface;
+use Componenta\Stdlib\FileWriteOptions;
+use Componenta\Stdlib\FileWriter;
 use ErrorException;
 use RuntimeException;
 use Throwable;
@@ -12,6 +16,39 @@ use Throwable;
 final class AtomicFileWriter
 {
     public static function write(string $file, string $content): void
+    {
+        if (preg_match('~\A[a-z0-9+.-]+://~i', $file) === 1 || str_contains($file, "\0")) {
+            self::writeWithStreamWrapper($file, $content);
+        } else {
+            try {
+                FileWriter::replaceAtomic(
+                    $file,
+                    $content,
+                    new FileWriteOptions(directoryPermissions: 0o755),
+                    createdPermissionsMask: 0o755,
+                );
+            } catch (FileWriteExceptionInterface $failure) {
+                $primary = $failure instanceof FileWriteCleanupException ? $failure->writeFailure : $failure;
+                for ($cause = $primary; $cause !== null; $cause = $cause->getPrevious()) {
+                    if ($cause instanceof ErrorException) {
+                        throw $cause;
+                    }
+                }
+                throw $primary;
+            }
+        }
+
+        if (function_exists('opcache_invalidate')) {
+            set_error_handler(static fn (): bool => true);
+            try {
+                opcache_invalidate($file, true);
+            } finally {
+                restore_error_handler();
+            }
+        }
+    }
+
+    private static function writeWithStreamWrapper(string $file, string $content): void
     {
         $directory = dirname($file);
         $temporary = null;
@@ -46,13 +83,6 @@ final class AtomicFileWriter
                 throw new RuntimeException(sprintf('Cannot publish build file "%s".', $file));
             }
             $temporary = null;
-            if (function_exists('opcache_invalidate')) {
-                try {
-                    opcache_invalidate($file, true);
-                } catch (ErrorException) {
-                    // Optional cache maintenance cannot undo the completed rename.
-                }
-            }
         } catch (Throwable $error) {
             $failure = $error;
             throw $error;
