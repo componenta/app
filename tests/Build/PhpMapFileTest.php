@@ -26,6 +26,33 @@ it('publishes a readable map without group or other write permission despite a p
     }
 });
 
+it('replaces a linked map name while preserving the original file', function (string $kind): void {
+    if ($kind === 'symbolic' && DIRECTORY_SEPARATOR !== '/') {
+        test()->markTestSkipped('POSIX symbolic link semantics are required.');
+    }
+    $root = sys_get_temp_dir() . '/componenta-map-replacement-' . bin2hex(random_bytes(8));
+    mkdir($root, 0700);
+    $original = $root . '/original.php';
+    $map = $root . '/map.php';
+    file_put_contents($original, '<?php return ["old" => true];');
+    try {
+        $linked = $kind === 'symbolic' ? symlink($original, $map) : @link($original, $map);
+        if (!$linked) {
+            test()->markTestSkipped('The fixture filesystem does not support this link.');
+        }
+        PhpMapFile::write($map, ['new' => true]);
+        expect(PhpMapFile::read($map))->toBe(['new' => true])
+            ->and(require $original)->toBe(['old' => true])
+            ->and(is_link($map))->toBeFalse();
+    } finally {
+        if (is_link($map) || is_file($map)) {
+            unlink($map);
+        }
+        unlink($original);
+        rmdir($root);
+    }
+})->with(['hard', 'symbolic']);
+
 it('does not execute a PHP map reached through a symbolic link', function (): void {
     if (DIRECTORY_SEPARATOR !== '/') {
         test()->markTestSkipped('POSIX symbolic link semantics are required.');

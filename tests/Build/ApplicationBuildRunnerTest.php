@@ -79,7 +79,7 @@ it('builds with fresh providers before container creation without executing boot
             return $definition;
         }, $environment, $required);
         expect(getcwd())->toBe($previousDirectory)
-            ->and(BuildRunnerInitialProvider::$invocations)->toBe([$root])
+            ->and(BuildRunnerInitialProvider::$invocations)->toBe([realpath($root)])
             ->and($first->read(ConfigKey::CONFIG_PROVIDERS_ARTIFACT))->toBe([BuildRunnerInitialProvider::class]);
 
         BuildRunnerInitialProvider::$value = 'runtime';

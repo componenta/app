@@ -4,13 +4,14 @@ on:
   push:
     branches:
       - main
+      - 'audit/verified-*'
 
 permissions:
   contents: read
 
 jobs:
   verify:
-    if: startsWith(github.event.head_commit.message, 'Release v')
+    if: startsWith(github.ref, 'refs/heads/audit/verified-') || (github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v'))
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -24,11 +25,23 @@ jobs:
           coverage: none
           tools: composer:v2
       - run: composer validate --strict
+      - name: Resolve Writer dependencies from published GitHub tags
+        if: startsWith(github.ref, 'refs/heads/audit/verified-')
+        run: |
+          composer config repositories.resource-stream-writer vcs https://github.com/componenta/resource-stream-writer
+          composer config repositories.file-writer vcs https://github.com/componenta/file-writer
       - run: composer install --no-interaction --prefer-dist
       - run: composer test
+      - name: Upload the verified dependency lock
+        if: startsWith(github.ref, 'refs/heads/audit/verified-')
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lock-php-${{ matrix.php }}
+          path: composer.lock
+          if-no-files-found: error
 
   publish:
-    if: startsWith(github.event.head_commit.message, 'Release v')
+    if: github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release v')
     needs: verify
     runs-on: ubuntu-latest
     permissions:
