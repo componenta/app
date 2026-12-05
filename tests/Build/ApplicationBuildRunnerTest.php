@@ -58,12 +58,14 @@ final class BuildRunnerAddedBuilder implements ApplicationBuilderInterface
 it('builds with fresh providers before container creation without executing boot methods', function (): void {
     $root = sys_get_temp_dir() . '/app_source_runner_' . bin2hex(random_bytes(8));
     mkdir($root . '/src', 0700, true);
+    mkdir($root . '/added', 0700);
     file_put_contents($root . '/src/Initial.php', '<?php final class BuildRunnerInitialProvider {}');
     file_put_contents($root . '/project-marker', 'project');
     $paths = new PathResolver($root);
     $definition = new ConfigDefinition(
         [new Componenta\App\ConfigProvider(), new AttributeConfigProvider()],
-        new DiscoveryDefinition(['src']),
+        // Discover providers in the configured root order.
+        new DiscoveryDefinition(['added', 'src']),
     );
     $environment = new Environment(['APP_ENV' => 'production', 'APP_BUILD_ID' => 'release']);
     $required = [ConfigKey::DISCOVERY_ARTIFACT, ConfigKey::CONFIG_PROVIDERS_ARTIFACT];
@@ -86,13 +88,17 @@ it('builds with fresh providers before container creation without executing boot
         $runtime = ConfigFactory::create($paths, $definition, $environment);
         expect($runtime->config->get('provider.value'))->toBe('runtime')
             ->and($runtime->config->get('order'))->toBe(['first', 'second']);
-        file_put_contents($root . '/src/Added.php', '<?php final class BuildRunnerAddedProvider {}');
+        file_put_contents($root . '/added/Added.php', '<?php final class BuildRunnerAddedProvider {}');
         expect(ConfigFactory::create($paths, $definition, $environment)->config->get('order'))->toBe(['first', 'second']);
 
         // The normal prepared bootstrap cannot see the new provider yet; the build runner must.
         $next = ApplicationBuildRunner::build($paths, $definition, $environment, [...$required, 'test.added']);
         expect($next->generation)->not->toBe($first->generation)
             ->and($next->read('test.added'))->toBe(['registered' => true])
+            ->and($next->read(ConfigKey::CONFIG_PROVIDERS_ARTIFACT))->toBe([
+                BuildRunnerAddedProvider::class,
+                BuildRunnerInitialProvider::class,
+            ])
             ->and(ConfigFactory::create($paths, $definition, $environment)->config->get('order'))->toBe(['added', 'first', 'second']);
 
         $source = ConfigFactory::create($paths, $definition, $environment, source: true);
