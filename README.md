@@ -12,6 +12,13 @@ PHP 8.5.13 or later is required. Composer metadata exposes `Componenta\App\Confi
 
 The provider registers `ApplicationBuildOrchestratorFactory`, the application and boot-target factories, `DateTimeBootloader`, `ClassDiscoveryBootloader`, and the `BootMethodInvocation` class listener. HTTP, CLI and WebSocket runtimes are supplied by their integration packages.
 
+## Migrating from 5.x
+
+App 6 requires PHP 8.5.13+, Config 4 and DI 6.
+
+- Replace custom `AppAdapterInterface` and `ConfigKey::APP_ADAPTERS` registrations with a scope-to-service map in `ConfigKey::APPLICATIONS`. Keep boot-target adapters for startup configuration.
+- Update custom application builders to implement `build(BuildContext $build)` and write their artifacts through the context. Rebuild deployment artifacts with the application build runner. Use `app:clean` to unpublish a generation.
+
 ## Application entry point
 
 Each runtime has an entry file, such as `public/index.php` or `bin/console.php`:

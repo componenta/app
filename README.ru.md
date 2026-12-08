@@ -12,6 +12,13 @@ composer require componenta/app
 
 Провайдер регистрирует `ApplicationBuildOrchestratorFactory`, фабрики приложения и целевого объекта загрузки, `DateTimeBootloader`, `ClassDiscoveryBootloader` и слушатель классов `BootMethodInvocation`. Конкретные HTTP, CLI и WebSocket реализации подключаются через пакеты интеграции.
 
+## Переход с 5.x
+
+Для App 6 требуются PHP 8.5.13+, Config 4 и DI 6.
+
+- Вместо регистраций `AppAdapterInterface` и `ConfigKey::APP_ADAPTERS` задайте соответствие областей запуска и идентификаторов сервисов в `ConfigKey::APPLICATIONS`. Адаптеры целевых объектов загрузки используются для настройки при старте.
+- Обновите пользовательские билдеры до `build(BuildContext $build)` и записывайте артефакты через контекст. Пересоберите артефакты развёртывания через общий запуск сборки. Команда `app:clean` снимает публикацию поколения.
+
 ## Точка входа
 
 У каждой области запуска свой файл, например `public/index.php` или `bin/console.php`:

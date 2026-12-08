@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.5']
+        php: ['8.5.13', '8.5']
     steps:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
@@ -25,11 +25,6 @@ jobs:
           coverage: none
           tools: composer:v2
       - run: composer validate --strict
-      - name: Resolve Writer dependencies from published GitHub tags
-        if: startsWith(github.ref, 'refs/heads/audit/verified-')
-        run: |
-          composer config repositories.resource-stream-writer vcs https://github.com/componenta/resource-stream-writer
-          composer config repositories.file-writer vcs https://github.com/componenta/file-writer
       - run: composer install --no-interaction --prefer-dist
       - run: composer test
       - name: Upload the verified dependency lock
