@@ -31,8 +31,7 @@
     "extra": {
         "branch-alias": {
             "dev-main": "6.0.x-dev",
-            "dev-refactor/app-runtime-contracts": "6.0.x-dev",
-            "dev-refactor/unified-application-build-2026-11-27": "6.0.x-dev"
+            "dev-refactor/app-runtime-contracts": "6.0.x-dev"
         },
         "componenta": {
             "config-providers": [
