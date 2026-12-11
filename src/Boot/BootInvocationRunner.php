@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Componenta\App\Boot;
 
 use Componenta\Config\Config;
-use Componenta\Config\DefaultValue;
 use Componenta\DI\Attribute\Config as ConfigAttr;
 use Componenta\DI\Attribute\EntryId;
 use Componenta\DI\Attribute\Env;
@@ -59,7 +58,7 @@ final readonly class BootInvocationRunner implements BootInvocationRunnerInterfa
                 $parameter = self::target($targets, $key);
                 $params[$key] = $value instanceof Env
                     ? $this->resolveEnvParam($value, $parameter, is_string($key))
-                    : $this->config()->get($value->path ?? $parameter->getName(), $value->default);
+                    : $this->resolveConfigParam($value, $parameter);
             }
 
             $this->executor->call($callable, $params);
@@ -90,6 +89,18 @@ final readonly class BootInvocationRunner implements BootInvocationRunnerInterfa
         return $config;
     }
 
+    private function resolveConfigParam(ConfigAttr $attribute, ReflectionParameter $parameter): mixed
+    {
+        static $noDefault = (new ConfigAttr())->default;
+
+        $config = $this->config();
+        $path = $attribute->path ?? $parameter->getName();
+
+        return $attribute->default === $noDefault
+            ? $config->get($path)
+            : $config->get($path, $attribute->default);
+    }
+
     private function resolveEnvParam(Env $attribute, ReflectionParameter $parameter, bool $named): mixed
     {
         $environment = $this->config()->environment;
@@ -99,7 +110,9 @@ final readonly class BootInvocationRunner implements BootInvocationRunnerInterfa
         );
 
         if (!$environment->has($envName)) {
-            if ($attribute->default !== DefaultValue::None) {
+            static $noDefault = (new Env())->default;
+
+            if ($attribute->default !== $noDefault) {
                 return $attribute->default;
             }
 
