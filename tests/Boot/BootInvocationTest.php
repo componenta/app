@@ -148,7 +148,42 @@ final class BootTypedParameterFixture
     {
         self::$values = [$enabled, $count, $rate, $label, $ids];
     }
+
+    public static function positional(string|int $code, ?string $label, int ...$ids): void
+    {
+        self::$values = [$code, $label, $ids];
+    }
 }
+
+it('keeps union values and explicit null defaults while converting positional variadic entries', function (): void {
+    $container = new BootInvocationTestContainer([
+        Config::class => new Config([], new Environment(['CODE' => '008', 'FIRST' => '7', 'SECOND' => '12'])),
+    ]);
+    $runner = new BootInvocationRunner($container, new BootInvocationTestExecutor());
+    BootTypedParameterFixture::$values = [];
+    $runner->run([new \Componenta\App\Boot\BootInvocation(
+        class: BootTypedParameterFixture::class,
+        method: 'positional',
+        params: [new Env(), new Env(default: null), new Env('FIRST'), new Env('SECOND')],
+    )]);
+
+    expect(BootTypedParameterFixture::$values)->toBe(['008', null, [7, 12]]);
+});
+
+it('keeps the boot error for a missing required environment key', function (): void {
+    $container = new BootInvocationTestContainer([
+        Config::class => new Config([], new Environment([])),
+    ]);
+    $runner = new BootInvocationRunner($container, new BootInvocationTestExecutor());
+    $invocation = new \Componenta\App\Boot\BootInvocation(
+        class: BootTypedParameterFixture::class,
+        method: 'positional',
+        params: [new Env()],
+    );
+
+    expect(fn () => $runner->run([$invocation]))
+        ->toThrow(OutOfBoundsException::class, "Environment variable 'CODE' is not defined");
+});
 
 it('resolves boot metadata with the same scalar and variadic conversions as DI', function (): void {
     $config = new Config(['label' => 'ready'], new Environment([

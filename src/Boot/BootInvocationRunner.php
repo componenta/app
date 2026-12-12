@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\App\Boot;
 
 use Componenta\Config\Config;
+use Componenta\Config\ValueType;
 use Componenta\DI\Attribute\Config as ConfigAttr;
 use Componenta\DI\Attribute\EntryId;
 use Componenta\DI\Attribute\Env;
@@ -122,17 +123,10 @@ final readonly class BootInvocationRunner implements BootInvocationRunnerInterfa
         $type = $parameter->getType();
         // A named variadic entry is a collection; positional entries are
         // individual arguments, matching DI's explicit-parameter contract.
-        $typeName = $parameter->isVariadic() && $named
-            ? 'array'
-            : ($type instanceof ReflectionNamedType ? $type->getName() : null);
+        $valueType = $parameter->isVariadic() && $named
+            ? ValueType::Array
+            : ($type instanceof ReflectionNamedType ? ValueType::tryFrom($type->getName()) : null);
 
-        return match ($typeName) {
-            'string' => $environment->string($envName),
-            'int' => $environment->int($envName),
-            'float' => $environment->float($envName),
-            'bool' => $environment->bool($envName),
-            'array' => $environment->array($envName),
-            default => $environment->get($envName),
-        };
+        return $environment->readAs($envName, $valueType ?? ValueType::Mixed);
     }
 }
