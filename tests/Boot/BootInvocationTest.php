@@ -153,7 +153,32 @@ final class BootTypedParameterFixture
     {
         self::$values = [$code, $label, $ids];
     }
+
+    public static function environmentNames(string $appMode, string $apiURLPath, string $http2Port, string $label): void
+    {
+        self::$values = [$appMode, $apiURLPath, $http2Port, $label];
+    }
 }
+
+it('infers boot environment keys at lowercase-to-uppercase boundaries and keeps explicit keys literal', function (): void {
+    $container = new BootInvocationTestContainer([
+        Config::class => new Config([], new Environment([
+            'APP_MODE' => 'dev',
+            'API_URLPATH' => '/api',
+            'HTTP2PORT' => '8443',
+            'custom.Label' => 'ready',
+        ])),
+    ]);
+    $runner = new BootInvocationRunner($container, new BootInvocationTestExecutor());
+    BootTypedParameterFixture::$values = [];
+    $runner->run([new \Componenta\App\Boot\BootInvocation(
+        class: BootTypedParameterFixture::class,
+        method: 'environmentNames',
+        params: [new Env(), new Env(), new Env(), new Env('custom.Label')],
+    )]);
+
+    expect(BootTypedParameterFixture::$values)->toBe(['dev', '/api', '8443', 'ready']);
+});
 
 it('keeps union values and explicit null defaults while converting positional variadic entries', function (): void {
     $container = new BootInvocationTestContainer([

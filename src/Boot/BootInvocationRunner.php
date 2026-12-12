@@ -105,10 +105,7 @@ final readonly class BootInvocationRunner implements BootInvocationRunnerInterfa
     private function resolveEnvParam(Env $attribute, ReflectionParameter $parameter, bool $named): mixed
     {
         $environment = $this->config()->environment;
-        $name = $parameter->getName();
-        $envName = $attribute->name ?? strtoupper(
-            preg_replace('/([a-z])([A-Z])/', '$1_$2', $name) ?? $name,
-        );
+        $envName = $attribute->nameFor($parameter->getName());
 
         if (!$environment->has($envName)) {
             static $noDefault = (new Env())->default;
