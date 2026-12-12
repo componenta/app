@@ -104,7 +104,7 @@ it('ignores standalone trait entries from earlier prepared boot maps', function 
         $published = $store->publish($legacy);
         $container = bootTraitDiscoveryContainer($paths);
 
-        expect($container->get(ConfigKey::PREPARED_BUILD, PreparedBuild::class)->generation)->toBe($published->generation);
+        expect($container->service(ConfigKey::PREPARED_BUILD, PreparedBuild::class)->generation)->toBe($published->generation);
         runBootTraitDiscovery($container);
 
         expect(Trace::$calls)->toBe([

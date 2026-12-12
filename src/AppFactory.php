@@ -35,6 +35,6 @@ final class AppFactory implements AppFactoryInterface
             $scope->value,
         ));
 
-        return $container->get($id, AppInterface::class);
+        return $container->service($id, AppInterface::class);
     }
 }

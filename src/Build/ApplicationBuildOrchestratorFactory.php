@@ -47,21 +47,9 @@ final class ApplicationBuildOrchestratorFactory
 
         $builders = [];
         foreach ($ids as $id) {
-            $builder = $container->get($id);
-
-            if (!$builder instanceof ApplicationBuilderInterface) {
-                throw new RuntimeException(sprintf(
-                    '%s service "%s" must implement %s; got %s.',
-                    ConfigKey::BUILDERS,
-                    $id,
-                    ApplicationBuilderInterface::class,
-                    get_debug_type($builder),
-                ));
-            }
-
-            $builders[] = $builder;
+            $builders[] = $container->service($id, ApplicationBuilderInterface::class);
         }
 
-        return new ApplicationBuildOrchestrator($builders, $container->get(BuildStore::class, BuildStore::class));
+        return new ApplicationBuildOrchestrator($builders, $container->service(BuildStore::class));
     }
 }

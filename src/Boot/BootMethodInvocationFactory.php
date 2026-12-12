@@ -14,8 +14,8 @@ final class BootMethodInvocationFactory
     {
         $map = null;
         if ($container->has(ConfigKey::PREPARED_BUILD)) {
-            $map = $container->get(ConfigKey::PREPARED_BUILD, PreparedBuild::class)->read(ConfigKey::BOOT_ARTIFACT);
+            $map = $container->service(ConfigKey::PREPARED_BUILD, PreparedBuild::class)->read(ConfigKey::BOOT_ARTIFACT);
         }
-        return new BootMethodInvocation($container->get(BootInvocationRunnerInterface::class, BootInvocationRunnerInterface::class), $map);
+        return new BootMethodInvocation($container->service(BootInvocationRunnerInterface::class), $map);
     }
 }

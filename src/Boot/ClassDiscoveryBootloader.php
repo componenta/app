@@ -28,7 +28,7 @@ final class ClassDiscoveryBootloader implements BootloaderInterface
         }
 
         $container
-            ->get(ClassListenerNotifier::class, ClassListenerNotifier::class)
-            ->notify($container->get(ClassIteratorInterface::class, ClassIteratorInterface::class));
+            ->service(ClassListenerNotifier::class)
+            ->notify($container->service(ClassIteratorInterface::class));
     }
 }

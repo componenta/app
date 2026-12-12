@@ -216,7 +216,7 @@ it('does not start any builder if a later service has the wrong type', function 
     ]);
 
     expect(fn () => (new ApplicationBuildOrchestratorFactory())($container))
-        ->toThrow(RuntimeException::class, 'service "wrong.builder" must implement');
+        ->toThrow(\Componenta\Config\Exception\InvalidContainerValueException::class, 'Container entry "wrong.builder"');
     expect($source->constructed)->toBe(['first'])
         ->and($source->built)->toBe([]);
 });

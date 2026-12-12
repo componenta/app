@@ -6,7 +6,7 @@
     "require": {
         "php": "^8.5.13",
         "componenta/class-finder": "^2.2.0",
-        "componenta/config": "^4.0.0",
+        "componenta/config": "^4.1",
         "componenta/di": "^6.0.0",
         "componenta/file-writer": "^1.0",
         "componenta/path-resolver": "^1.0",

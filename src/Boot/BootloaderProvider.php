@@ -44,7 +44,7 @@ final class BootloaderProvider implements BootloaderProviderInterface
         $instances = [];
         $resolved = [];
         foreach ($bootloaders as $bootloader) {
-            $instance = $context->container->get($bootloader, BootloaderInterface::class);
+            $instance = $context->container->service($bootloader, BootloaderInterface::class);
             $identity = spl_object_id($instance);
             if (isset($resolved[$identity])) {
                 throw new LogicException(sprintf(

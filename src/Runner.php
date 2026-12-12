@@ -28,13 +28,13 @@ final class Runner
 {
     public static function run(ScopeInterface $scope, ContainerValue $container): ?int
     {
-        $app = $container->get(AppFactoryInterface::class, AppFactoryInterface::class)
+        $app = $container->service(AppFactoryInterface::class)
             ->createApp($scope, $container);
 
-        $target = $container->get(BootTargetFactoryInterface::class, BootTargetFactoryInterface::class)
+        $target = $container->service(BootTargetFactoryInterface::class)
             ->create($app, $scope);
 
-        $provider = $container->get(BootloaderProviderInterface::class, BootloaderProviderInterface::class);
+        $provider = $container->service(BootloaderProviderInterface::class);
         $context = new BootContext($container, $scope, $target);
 
         foreach ($provider->provideFor($context) as $bootloader) {

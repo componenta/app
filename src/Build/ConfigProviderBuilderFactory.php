@@ -12,6 +12,6 @@ final class ConfigProviderBuilderFactory
 {
     public function __invoke(ContainerValue $container): ConfigProviderBuilder
     {
-        return new ConfigProviderBuilder($container->get(ConfigKey::DISCOVERY_SOURCE, ClassIteratorInterface::class));
+        return new ConfigProviderBuilder($container->service(ConfigKey::DISCOVERY_SOURCE, ClassIteratorInterface::class));
     }
 }

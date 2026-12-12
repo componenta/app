@@ -13,7 +13,7 @@ final class BootBuilderFactory
     public function __invoke(ContainerValue $container): BootBuilder
     {
         return new BootBuilder(
-            $container->get(ConfigKey::DISCOVERY_SOURCE, ClassIteratorInterface::class),
+            $container->service(ConfigKey::DISCOVERY_SOURCE, ClassIteratorInterface::class),
         );
     }
 }

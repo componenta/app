@@ -92,14 +92,14 @@ final class StartupBench
     #[Bench\BeforeMethods('setUpContainer')]
     public function benchDiscovery(array $params): void
     {
-        $this->result = $this->container->get(ClassIteratorInterface::class, ClassIteratorInterface::class)->count();
+        $this->result = $this->container->service(ClassIteratorInterface::class)->count();
         $this->operation = 'discovery';
     }
 
     #[Bench\BeforeMethods('setUpContainer')]
     public function benchBootDiscovery(array $params): void
     {
-        $this->container->get(ClassDiscoveryBootloader::class)->boot(
+        $this->container->service(ClassDiscoveryBootloader::class)->boot(
             new BootContext($this->container, Scope::HTTP, new stdClass()),
         );
         $this->operation = 'boot';

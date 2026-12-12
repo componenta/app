@@ -13,7 +13,7 @@ final class DiscoveryBuilderFactory
     public function __invoke(ContainerValue $container): DiscoveryBuilder
     {
         return new DiscoveryBuilder(
-            $container->get(ConfigKey::DISCOVERY_SOURCE, ClassIteratorInterface::class),
+            $container->service(ConfigKey::DISCOVERY_SOURCE, ClassIteratorInterface::class),
         );
     }
 }

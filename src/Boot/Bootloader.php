@@ -47,7 +47,7 @@ abstract class Bootloader implements BootloaderInterface
 
         $this->context = $context;
         try {
-            $this->invoker = $this->container->get(CallableInvokerInterface::class, CallableInvokerInterface::class);
+            $this->invoker = $this->container->service(CallableInvokerInterface::class);
             $this->invoker->call([$this, '__invoke']);
         } finally {
             unset($this->context, $this->invoker);

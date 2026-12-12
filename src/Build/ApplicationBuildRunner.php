@@ -28,9 +28,9 @@ final class ApplicationBuildRunner
         }
         try {
             $result = ConfigFactory::create($paths, $definition, $environment, source: true, requiredArtifacts: $requiredArtifacts);
-            $container = (new ContainerFactory())->create($result->config, $result->dependencies)->container;
+            $container = (new ContainerFactory())->create($result->config, $result->dependencies);
 
-            return $container->get(ApplicationBuildOrchestrator::class)->build();
+            return $container->service(ApplicationBuildOrchestrator::class)->build();
         } finally {
             chdir($previousDirectory);
         }

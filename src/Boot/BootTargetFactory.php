@@ -20,7 +20,7 @@ final readonly class BootTargetFactory implements BootTargetFactoryInterface
     public function create(AppInterface $app, ScopeInterface $scope): object
     {
         foreach ($this->adapters() as $adapterClass) {
-            $adapter = $this->container->get($adapterClass, BootTargetAdapterInterface::class);
+            $adapter = $this->container->service($adapterClass, BootTargetAdapterInterface::class);
 
             if (!$adapter->supports($scope)) {
                 continue;
