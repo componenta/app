@@ -56,6 +56,7 @@ final class PhpMapFile
 
     /**
      * Write a map of scalars, arrays and enum cases, optionally tied to the current discovery build generation.
+     * @param array<array-key, mixed> $map
      */
     public static function write(string $file, array $map, ?string $generation = null): void
     {
@@ -69,6 +70,7 @@ final class PhpMapFile
     /**
      * Read a trusted PHP map. When a generation is supplied, accept only a
      * matching versioned artifact and return its payload.
+     * @return array<array-key, mixed>|null
      */
     public static function read(string $file, ?string $generation = null): ?array
     {

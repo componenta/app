@@ -27,7 +27,7 @@ final readonly class ComposerPackageConfigProvider
         }
 
         $classes = require $this->file;
-        if (!is_array($classes) || !self::isClassList($classes)) {
+        if (!self::isClassList($classes)) {
             throw new RuntimeException(sprintf(
                 'Composer package provider file "%s" must return an iterable list of provider classes.',
                 $this->file,
@@ -71,7 +71,7 @@ final readonly class ComposerPackageConfigProvider
         }
 
         foreach ($value as $class) {
-            if (!is_string($class) || $class === '') {
+            if (!is_string($class) || ltrim($class, '\\') === '') {
                 return false;
             }
         }

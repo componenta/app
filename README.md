@@ -182,7 +182,9 @@ The ordered `ConfigKey::BOOTLOADERS` list registers unique bootloader class-stri
 
 `#[Boot]` marks public startup methods. `BootMethodInvocation` collects them once per discovered declaration and, when finalized, passes them to `BootInvocationRunner` for execution by descending priority. Methods declared in traits execute through each consuming class; traits are never standalone boot targets. Repeated attributes on the same method retain their declared semantics. The listener releases its collected metadata when finalization starts and cannot be reused for another discovery pass. Explicit boot parameters can contain plain values or DI metadata: `EntryId` for a service, `Config` for a setting, and `Env` for an environment value.
 
-With discovery configured, `BootBuilder` contributes `app.boot`: each class maps to the ordered public methods carrying `#[Boot]`, including inherited methods. Attributes and nested parameter objects are instantiated natively at runtime. The map avoids enumerating all methods and skips autoloading declarations with no boot methods; missing or malformed optional metadata uses the original path. Source bootstrap ignores the published boot metadata. Actual boot attributes and their parameter objects remain runtime-owned.
+With discovery configured, `BootBuilder` writes `app.boot`. Each class maps to its ordered public `#[Boot]` methods, including inherited methods. Runtime creates the attributes and their parameter objects. An empty list skips autoloading for that declaration. Source bootstrap ignores the published map.
+
+If `app.boot` is required, a malformed map, a missing class entry or a listed method that is missing, non-public or lacks `#[Boot]` stops startup before boot methods run. Optional metadata allows reflection as a fallback. The reader checks listed methods only. Rebuild after adding or removing attributes.
 
 ## Cache paths
 
@@ -194,7 +196,7 @@ BuildStore owns artifact placement under `ConfigKey::DEFAULT_CACHE_BUILD_DIR`. D
 - `componenta/app-http` supplies the HTTP application.
 - `componenta/websocket-app` supplies the WebSocket application scope.
 - `componenta/cqrs-app` supplies CQRS discovery, runtime maps and its builder.
-- `componenta/interceptor-app` is an optional migration provider. Interceptor 4 owns runtime metadata and needs no application builder.
+- `componenta/interceptor` registers the HTTP pipeline through `Componenta\Interceptor\ConfigProvider` and reads native attributes at runtime.
 
 Reusable runtime libraries can be used independently; their app packages connect configuration, discovery, builders and startup.
 

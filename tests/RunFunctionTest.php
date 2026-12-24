@@ -28,24 +28,7 @@ function removeRunFunctionProjectRoot(string $path): void
         return;
     }
 
-    $items = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS),
-        RecursiveIteratorIterator::CHILD_FIRST,
-    );
-
-    foreach ($items as $item) {
-        if (!$item instanceof SplFileInfo) {
-            throw new RuntimeException('Unexpected run function test filesystem entry.');
-        }
-
-        if ($item->isDir()) {
-            rmdir($item->getPathname());
-        } else {
-            unlink($item->getPathname());
-        }
-    }
-
-    rmdir($path);
+    (new \Symfony\Component\Filesystem\Filesystem())->remove($path);
 }
 
 describe('run function', function () {

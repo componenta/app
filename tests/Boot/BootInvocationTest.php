@@ -244,10 +244,12 @@ it('does not autoload declarations without boot methods when using prepared meta
     };
     spl_autoload_register($autoload);
     try {
-        $prepared = new BootMethodInvocation($runner, [$class => []]);
-        $prepared->handle(new ClassInfo($class));
-        $prepared->finalize();
-        expect($loads)->toBe(0)->and($runner->calls)->toBe([]);
+        foreach ([false, true] as $required) {
+            $prepared = new BootMethodInvocation($runner, ['\\' . strtolower($class) => []], required: $required);
+            $prepared->handle(new ClassInfo($class));
+            $prepared->finalize();
+            expect($loads)->toBe(0)->and($runner->calls)->toBe([]);
+        }
 
         $source = new BootMethodInvocation($runner);
         $source->handle(new ClassInfo($class));

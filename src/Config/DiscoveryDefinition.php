@@ -20,15 +20,19 @@ final readonly class DiscoveryDefinition implements DiscoveryDefinitionInterface
      */
     public function __construct(array $directories, array $exclude = [])
     {
+        $directories = self::snapshot($directories, 'directories');
         if ($directories === []) {
             throw new InvalidArgumentException('Discovery directories cannot be empty.');
         }
 
-        $this->directories = self::snapshot($directories, 'directories');
+        $this->directories = $directories;
         $this->exclude = self::snapshot($exclude, 'exclude patterns');
     }
 
-    /** @return list<string> */
+    /**
+     * @param array<array-key, mixed> $items
+     * @return list<string>
+     */
     private static function snapshot(array $items, string $name): array
     {
         if (!array_is_list($items)) {

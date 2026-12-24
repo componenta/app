@@ -14,6 +14,15 @@ final readonly class ApplicationBuildOrchestrator
     /** @param iterable<ApplicationBuilderInterface> $builders */
     public function __construct(iterable $builders, private BuildStore $store)
     {
+        $this->builders = self::snapshot($builders);
+    }
+
+    /**
+     * @param iterable<mixed> $builders
+     * @return list<ApplicationBuilderInterface>
+     */
+    private static function snapshot(iterable $builders): array
+    {
         $items = [];
         $seen = [];
         foreach ($builders as $builder) {
@@ -27,7 +36,7 @@ final readonly class ApplicationBuildOrchestrator
             $seen[$identity] = true;
             $items[] = $builder;
         }
-        $this->builders = $items;
+        return $items;
     }
 
     public function build(): PreparedBuild

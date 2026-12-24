@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Componenta\App\Boot;
 
+use Componenta\App\ConfigKey;
 use Componenta\ClassFinder\Attribute\ListenTo;
 use Componenta\ClassFinder\Exception\ListenerAlreadyFinalizedException;
 use Componenta\ClassFinder\FinalizableListenerInterface;
 use Componenta\ClassFinder\FinalizationStateInterface;
 use Componenta\Tokenizer\ClassInfo;
+use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionMethod;
+use RuntimeException;
 
 #[ListenTo(Boot::class, deepSearch: true)]
 final class BootMethodInvocation implements
@@ -22,18 +25,23 @@ final class BootMethodInvocation implements
     private bool $isFinalized = false;
     /** @var array<string, true> */
     private array $seen = [];
-    /** @var array<class-string, list<non-empty-string>>|null */
+    /** @var array<string, list<non-empty-string>>|null */
     private ?array $methodMap;
 
     public bool $finalized {
         get => $this->isFinalized;
     }
 
+    /** @param array<array-key, mixed>|null $methodMap */
     public function __construct(
         private readonly BootInvocationRunnerInterface $runner,
         ?array $methodMap = null,
+        private readonly bool $required = false,
     ) {
         $this->methodMap = self::snapshotMap($methodMap);
+        if ($required && $this->methodMap === null) {
+            throw new RuntimeException(sprintf('Required build artifact "%s" has an invalid method map.', ConfigKey::BOOT_ARTIFACT));
+        }
     }
 
     public function handle(ClassInfo $info): void
@@ -52,12 +60,20 @@ final class BootMethodInvocation implements
         }
 
         // A prepared entry with no boot methods needs neither autoload nor reflection.
-        if (($this->methodMap[$info->fullyQualifiedName] ?? null) === []) {
+        $names = $this->methodMap[$key] ?? null;
+        if ($names === []) {
             $this->seen[$key] = true;
             return;
         }
 
-        $extracted = $this->extract($info->reflector);
+        if ($names === null && $this->required) {
+            throw new RuntimeException(sprintf(
+                'Required build artifact "%s" has no entry for %s.',
+                ConfigKey::BOOT_ARTIFACT,
+                $info->fullyQualifiedName,
+            ));
+        }
+        $extracted = $this->extract($info->reflector, $names);
 
         foreach ($extracted as $invocation) {
             $this->invocations[] = $invocation;
@@ -81,22 +97,21 @@ final class BootMethodInvocation implements
     }
 
     /**
-     * @param ReflectionClass<object> $reflection
+     * @param ReflectionClass<covariant object> $reflection
+     * @param list<non-empty-string>|null $names
      * @return list<BootInvocation>
      */
-    private function extract(ReflectionClass $reflection): array
+    private function extract(ReflectionClass $reflection, ?array $names): array
     {
         $methods = [];
 
-        foreach ($this->methods($reflection) as $method) {
-            $attributes = $method->getAttributes(Boot::class);
-
+        foreach ($this->attributes($reflection, $names) as $method => $attributes) {
             foreach ($attributes as $attribute) {
                 $boot = $attribute->newInstance();
 
                 $methods[] = new BootInvocation(
                     class: $reflection->getName(),
-                    method: $method->getName(),
+                    method: $method,
                     priority: $boot->priority,
                     params: $boot->params,
                 );
@@ -106,24 +121,57 @@ final class BootMethodInvocation implements
         return $methods;
     }
 
-    /** @param ReflectionClass<object> $reflection @return list<ReflectionMethod> */
-    private function methods(ReflectionClass $reflection): array
+    /**
+     * @param ReflectionClass<covariant object> $reflection
+     * @param list<non-empty-string>|null $names
+     * @return iterable<string, list<ReflectionAttribute<Boot>>>
+     */
+    private function attributes(ReflectionClass $reflection, ?array $names): iterable
     {
-        $names = $this->methodMap[$reflection->getName()] ?? null;
-        if ($names !== null) {
-            $methods = [];
-            foreach ($names as $name) {
-                if (!$reflection->hasMethod($name) || !$reflection->getMethod($name)->isPublic()) {
-                    return $reflection->getMethods(ReflectionMethod::IS_PUBLIC);
-                }
-                $methods[] = $reflection->getMethod($name);
-            }
-            return $methods;
+        if ($names === null) {
+            return self::sourceAttributes($reflection);
         }
-        return $reflection->getMethods(ReflectionMethod::IS_PUBLIC);
+
+        // Validate every entry before instantiating any attribute arguments.
+        $prepared = [];
+        foreach ($names as $name) {
+            $method = $reflection->hasMethod($name) ? $reflection->getMethod($name) : null;
+            $attributes = $method?->isPublic() ? $method->getAttributes(Boot::class) : [];
+            if ($attributes === []) {
+                if (!$this->required) {
+                    return self::sourceAttributes($reflection);
+                }
+                throw new RuntimeException(sprintf(
+                    'Required build artifact "%s" references an invalid boot method %s::%s.',
+                    ConfigKey::BOOT_ARTIFACT,
+                    $reflection->getName(),
+                    $name,
+                ));
+            }
+            $prepared[$method->getName()] = $attributes;
+        }
+
+        return $prepared;
     }
 
-    /** @return array<class-string, list<non-empty-string>>|null */
+    /**
+     * @param ReflectionClass<covariant object> $reflection
+     * @return iterable<string, list<ReflectionAttribute<Boot>>>
+     */
+    private static function sourceAttributes(ReflectionClass $reflection): iterable
+    {
+        foreach ($reflection->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+            $attributes = $method->getAttributes(Boot::class);
+            if ($attributes !== []) {
+                yield $method->getName() => $attributes;
+            }
+        }
+    }
+
+    /**
+     * @param array<array-key, mixed>|null $map
+     * @return array<string, list<non-empty-string>>|null
+     */
     private static function snapshotMap(?array $map): ?array
     {
         if ($map === null) {
@@ -147,7 +195,11 @@ final class BootMethodInvocation implements
             }
 
             // The map describes a fixed build snapshot, not mutable caller state.
-            $snapshot[$class] = $names;
+            $key = strtolower(ltrim($class, '\\'));
+            if ($key === '' || (isset($snapshot[$key]) && $snapshot[$key] !== $names)) {
+                return null;
+            }
+            $snapshot[$key] = $names;
         }
 
         return $snapshot;

@@ -6,12 +6,19 @@ namespace Componenta\App\Build;
 
 use RuntimeException;
 
-/** Immutable selection of one published generation, retained for the lifetime of a bootstrap. */
+/**
+ * Immutable selection of one published generation, retained for the lifetime of a bootstrap.
+ * @phpstan-import-type ArtifactIndex from BuildContext
+ */
 final readonly class PreparedBuild
 {
     private string $directory;
 
-    /** @internal Selected and validated by BuildStore::load() or publish(). */
+    /**
+     * @internal Selected and validated by BuildStore::load() or publish().
+     * @param ArtifactIndex $artifacts
+     * @param list<string> $requiredArtifacts
+     */
     public function __construct(
         string $directory,
         public string $generation,
@@ -23,13 +30,14 @@ final readonly class PreparedBuild
         $this->directory = realpath($directory) ?: $directory;
     }
 
+    /** @return array<array-key, mixed>|null */
     public function read(string $id, int $schemaVersion = 1): ?array
     {
         $artifact = $this->artifacts[$id] ?? null;
         if (!BuildContext::validId($id)
             || $schemaVersion < 1
             || ($artifact['state'] ?? null) !== 'written'
-            || ($artifact['schema'] ?? null) !== $schemaVersion
+            || $artifact['schema'] !== $schemaVersion
         ) {
             return $this->unavailable($id);
         }

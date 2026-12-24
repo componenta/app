@@ -8,11 +8,14 @@ use Componenta\App\Build\ApplicationBuildOrchestrator;
 use Componenta\App\Config\ConfigDefinition;
 use Componenta\App\Config\ConfigFactory;
 use Componenta\App\Config\DiscoveryDefinition;
+use Componenta\App\ConfigKey;
+use Componenta\App\ConfigProvider;
 use Componenta\ClassFinder\ClassIteratorInterface;
 use Componenta\Config\Environment;
 use Componenta\DI\Attribute\Env;
 use Componenta\DI\ContainerFactory;
 use Componenta\Stdlib\PathResolver;
+use Componenta\Tokenizer\ClassInfo;
 
 final class BootBuildValue
 {
@@ -35,6 +38,9 @@ class BootBuildParent
 
 final class BootBuildChild extends BootBuildParent
 {
+    private function hidden(): void {}
+    public function unrelated(): void {}
+
     #[Boot(priority: 5, params: ['name' => new Env('BOOT_NAME'), 'value' => new BootBuildValue()])]
     #[Boot(priority: 5, params: ['name' => 'second', 'value' => new BootBuildValue()])]
     public static function start(string $name, BootBuildValue $value): void
@@ -43,13 +49,63 @@ final class BootBuildChild extends BootBuildParent
     }
 }
 
+function removeBootBuildRoot(string $root): void
+{
+    (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
+}
+
+it('rejects invalid required boot metadata before invoking methods and recovers when optional', function (array $map): void {
+    $root = sys_get_temp_dir() . '/componenta_boot_policy_' . bin2hex(random_bytes(8));
+    mkdir($root, 0700);
+    $paths = new PathResolver($root);
+    $env = new Environment(['BOOT_NAME' => 'fallback']);
+    $store = ConfigFactory::buildStore($paths, $env);
+    $boot = static function (array $required) use ($paths, $env): void {
+        $result = ConfigFactory::create($paths, new ConfigDefinition([new ConfigProvider()]), $env, requiredArtifacts: $required);
+        $container = (new ContainerFactory())->create($result->config, $result->dependencies);
+        $listener = $container->get(BootMethodInvocation::class);
+        $listener->handle(new ClassInfo(BootBuildChild::class));
+        $listener->finalize();
+    };
+
+    try {
+        $build = $store->begin();
+        $build->write(ConfigKey::BOOT_ARTIFACT, $map);
+        $store->publish($build);
+        BootBuildParent::$calls = [];
+        BootBuildValue::$constructions = 0;
+
+        expect(fn () => $boot([ConfigKey::BOOT_ARTIFACT]))->toThrow(RuntimeException::class, ConfigKey::BOOT_ARTIFACT);
+        expect(BootBuildParent::$calls)->toBe([])
+            ->and(BootBuildValue::$constructions)->toBe(0);
+
+        $boot([]);
+        expect(BootBuildParent::$calls)->toBe(['fallback:1', 'second:1', 'inherited'])
+            ->and(BootBuildValue::$constructions)->toBe(2);
+    } finally {
+        removeBootBuildRoot($root);
+    }
+})->with([
+    'numeric class key' => [[0 => ['start']]],
+    'ambiguous class keys' => [[BootBuildChild::class => [], 'bootbuildchild' => ['start']]],
+    'empty class name' => [['\\' => ['start']]],
+    'non-list' => [[BootBuildChild::class => [2 => 'start']]],
+    'wrong type' => [[BootBuildChild::class => [false]]],
+    'empty name' => [[BootBuildChild::class => ['']]],
+    'duplicate' => [[BootBuildChild::class => ['start', 'START']]],
+    'missing class entry' => [[]],
+    'missing method' => [[BootBuildChild::class => ['start', 'absent']]],
+    'private method' => [[BootBuildChild::class => ['hidden']]],
+    'method without Boot' => [[BootBuildChild::class => ['start', 'unrelated']]],
+]);
+
 it('builds boot metadata without instantiating attributes and preserves native invocation semantics', function (): void {
     $root = sys_get_temp_dir() . '/componenta_boot_build_' . bin2hex(random_bytes(8));
     mkdir($root . '/src', 0700, true);
     file_put_contents($root . '/src/Boot.php', '<?php final class BootBuildChild {}');
     $load = static function (string $name) use ($root) {
         $result = ConfigFactory::create(new PathResolver($root), new ConfigDefinition(
-            providers: [new \Componenta\App\ConfigProvider()],
+            providers: [new ConfigProvider()],
             discovery: new DiscoveryDefinition(['src']),
         ), new Environment(['BOOT_NAME' => $name]));
         return (new ContainerFactory())->create($result->config, $result->dependencies);
@@ -104,8 +160,6 @@ it('builds boot metadata without instantiating attributes and preserves native i
         $load('rebuild')->get(ApplicationBuildOrchestrator::class)->build();
         expect($boot($load('rebuilt')))->toBe(['rebuilt:1', 'second:1', 'inherited']);
     } finally {
-        $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($entries as $entry) { $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname()); }
-        rmdir($root);
+        removeBootBuildRoot($root);
     }
 });

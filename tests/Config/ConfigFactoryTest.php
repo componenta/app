@@ -2,10 +2,15 @@
 
 declare(strict_types=1);
 
+use Componenta\App\Build\ConfigProviderBuilder;
+use Componenta\App\Config\AsConfig;
+use Componenta\App\Config\AttributeConfigProvider;
 use Componenta\App\Config\ComposerPackageConfigProvider;
 use Componenta\App\Config\ConfigDefinition;
 use Componenta\App\Config\ConfigFactory;
 use Componenta\App\Config\DiscoveryDefinition;
+use Componenta\App\ConfigKey as AppConfigKey;
+use Componenta\ClassFinder\ClassIterator;
 use Componenta\ClassFinder\ClassIteratorInterface;
 use Componenta\Config\ConfigKey;
 use Componenta\Config\Environment;
@@ -60,20 +65,7 @@ function removeAppConfigFactoryRoot(string $root): void
         return;
     }
 
-    $files = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
-        RecursiveIteratorIterator::CHILD_FIRST,
-    );
-
-    foreach ($files as $file) {
-        if (!$file instanceof SplFileInfo) {
-            throw new RuntimeException('Unexpected App ConfigFactory test filesystem entry.');
-        }
-
-        $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
-    }
-
-    rmdir($root);
+    (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
 }
 
 /**
@@ -86,6 +78,55 @@ function appConfigDefinition(array $providers): ConfigDefinition
         discovery: new DiscoveryDefinition(directories: ['src']),
     );
 }
+
+#[AsConfig]
+class AppIndexedProvider
+{
+    public static array $calls = [];
+
+    public function __invoke(): array
+    {
+        self::$calls[] = static::class;
+        return ['provider' => static::class];
+    }
+}
+
+#[AsConfig]
+final class AppSecondIndexedProvider extends AppIndexedProvider {}
+
+it('indexes providers once in discovery order and invokes them lazily in both modes', function (): void {
+    $root = appConfigFactoryRoot('provider_index');
+    $classes = new ClassIterator([
+        new ClassInfo(AppSecondIndexedProvider::class),
+        new ClassInfo(AppConfigFactoryArtifactProvider::class),
+        new ClassInfo(strtolower(AppSecondIndexedProvider::class)),
+        new ClassInfo(AppIndexedProvider::class),
+    ]);
+    $store = ConfigFactory::buildStore(new PathResolver($root), new Environment([]));
+    AppIndexedProvider::$calls = [];
+
+    try {
+        $context = $store->begin();
+        (new ConfigProviderBuilder($classes))->build($context);
+        $index = $store->publish($context)->read(AppConfigKey::CONFIG_PROVIDERS_ARTIFACT);
+        expect($index)->toBe([AppSecondIndexedProvider::class, AppIndexedProvider::class])
+            ->and(AppIndexedProvider::$calls)->toBe([]);
+
+        foreach ([new AttributeConfigProvider($classes), new AttributeConfigProvider(providerClasses: $index)] as $provider) {
+            AppIndexedProvider::$calls = [];
+            $values = $provider();
+            expect($values->current())->toBe(['provider' => AppSecondIndexedProvider::class])
+                ->and(AppIndexedProvider::$calls)->toBe([AppSecondIndexedProvider::class]);
+            $values->next();
+            expect($values->current())->toBe(['provider' => AppIndexedProvider::class]);
+            $values->next();
+            expect($values->valid())->toBeFalse()
+                ->and(AppIndexedProvider::$calls)->toBe($index);
+        }
+    } finally {
+        removeAppConfigFactoryRoot($root);
+    }
+});
 
 it('creates the same Config composition in development and production and invokes every provider occurrence once', function (): void {
     $root = appConfigFactoryRoot('differential');
@@ -373,8 +414,6 @@ it('can recover using source discovery explicitly even when a prepared map still
         $recoveredContainer = (new \Componenta\DI\ContainerFactory())->create($recovered->config, $recovered->dependencies);
         expect($recoveredContainer->get(\Componenta\App\ConfigKey::DISCOVERY_PREPARED))->toBeFalse();
     } finally {
-        $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($entries as $entry) { $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname()); }
-        rmdir($root);
+        (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
     }
 });

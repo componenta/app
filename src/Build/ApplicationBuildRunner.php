@@ -15,7 +15,10 @@ use RuntimeException;
 /** Fresh source composition for build operations; never runs application bootloaders. */
 final class ApplicationBuildRunner
 {
-    /** @param ConfigDefinitionInterface|callable(): ConfigDefinitionInterface $definition */
+    /**
+     * @param ConfigDefinitionInterface|callable(): ConfigDefinitionInterface $definition
+     * @param list<string> $requiredArtifacts
+     */
     public static function build(
         PathResolverInterface $paths,
         ConfigDefinitionInterface|callable $definition,

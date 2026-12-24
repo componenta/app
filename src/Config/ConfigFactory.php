@@ -26,6 +26,7 @@ final class ConfigFactory
 
     /**
      * @param ConfigDefinitionInterface|callable(): ConfigDefinitionInterface $definition
+     * @param list<string> $requiredArtifacts
      */
     public static function create(
         PathResolverInterface $paths,
@@ -38,7 +39,6 @@ final class ConfigFactory
         $store = self::buildStore($paths, $environment, $requiredArtifacts);
         // Capture policy before user definition code can change caller-owned references.
         $requiresArtifacts = $requiredArtifacts !== [];
-        $requiresProviderIndex = in_array(AppConfigKey::CONFIG_PROVIDERS_ARTIFACT, $requiredArtifacts, true);
         $sourceOverride = $environment->bool('APP_DISCOVERY_SOURCE', false);
         if (!$source && $sourceOverride && $requiresArtifacts) {
             throw new RuntimeException('APP_DISCOVERY_SOURCE conflicts with required artifacts; use explicit source bootstrap for preparation.');
@@ -71,12 +71,12 @@ final class ConfigFactory
         }
         $providerClasses = $prepared?->read(AppConfigKey::CONFIG_PROVIDERS_ARTIFACT);
         if (!self::validProviderClasses($providerClasses)) {
-            if ($prepared !== null && $requiresProviderIndex) {
+            if ($prepared?->isRequired(AppConfigKey::CONFIG_PROVIDERS_ARTIFACT)) {
                 throw new RuntimeException('Required configuration provider artifact has an invalid class list.');
             }
             $providerClasses = null;
         }
-        $providers = self::providers($definition, $discovered, $providerClasses);
+        $providers = self::providers($definition->providers, $discovered, $providerClasses);
         $providers[] = self::runtimeServices($paths, $discovered, $sourceIterator, $store, $prepared, $preparedDiscovery);
         $composition = (new RuntimeConfigFactory())->create($environment, ...$providers);
 
@@ -86,7 +86,10 @@ final class ConfigFactory
         );
     }
 
-    /** Bootstrap-level store configuration, deliberately independent of provider output. */
+    /**
+     * Bootstrap-level store configuration, deliberately independent of provider output.
+     * @param list<string> $requiredArtifacts
+     */
     public static function buildStore(
         PathResolverInterface $paths,
         ?Environment $environment = null,
@@ -101,9 +104,7 @@ final class ConfigFactory
         );
     }
 
-    /**
-     * @param ConfigDefinitionInterface|callable(): ConfigDefinitionInterface $definition
-     */
+    /** @param ConfigDefinitionInterface|callable(): mixed $definition */
     private static function definition(ConfigDefinitionInterface|callable $definition): ConfigDefinitionInterface
     {
         if ($definition instanceof ConfigDefinitionInterface) {
@@ -122,14 +123,18 @@ final class ConfigFactory
         return $resolved;
     }
 
-    /** @return list<callable(): mixed> */
+    /**
+     * @param iterable<mixed> $registrations
+     * @param list<class-string>|null $providerClasses
+     * @return list<callable(): mixed>
+     */
     private static function providers(
-        ConfigDefinitionInterface $definition,
+        iterable $registrations,
         ?ClassIteratorInterface $discovered,
         ?array $providerClasses,
     ): array {
         $providers = [];
-        foreach ($definition->providers as $provider) {
+        foreach ($registrations as $provider) {
             if ($provider instanceof ComposerPackageConfigProvider) {
                 foreach ($provider->materialize($provider->classes()) as $materialized) {
                     $providers[] = self::prepareProvider($materialized, $discovered, $providerClasses);
@@ -150,6 +155,7 @@ final class ConfigFactory
         return $providers;
     }
 
+    /** @param list<class-string>|null $providerClasses */
     private static function prepareProvider(
         callable $provider,
         ?ClassIteratorInterface $discovered,
@@ -215,18 +221,16 @@ final class ConfigFactory
         }
     }
 
-    private static function validProviderClasses(?array $classes): bool
+    /** @phpstan-assert-if-true list<class-string> $classes */
+    private static function validProviderClasses(mixed $classes): bool
     {
-        if ($classes === null || !array_is_list($classes)) {
+        if (!ComposerPackageConfigProvider::isClassList($classes)) {
             return false;
         }
         $seen = [];
         foreach ($classes as $class) {
-            if (!is_string($class) || $class === '') {
-                return false;
-            }
             $key = strtolower(ltrim($class, '\\'));
-            if ($key === '' || isset($seen[$key])) {
+            if (isset($seen[$key])) {
                 return false;
             }
             $seen[$key] = true;

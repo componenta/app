@@ -54,11 +54,7 @@ function runBootTraitDiscovery(ContainerValue $container): void
 
 function removeBootTraitDiscoveryRoot(string $root): void
 {
-    $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-    foreach ($entries as $entry) {
-        $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
-    }
-    rmdir($root);
+    (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
     Trace::$calls = [];
 }
 

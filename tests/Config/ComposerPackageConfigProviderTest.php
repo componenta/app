@@ -69,9 +69,9 @@ it('extracts and materializes composer package providers in file order without i
     }
 });
 
-it('rejects invalid generated provider files', function () {
+it('rejects invalid generated provider files', function (mixed $payload) {
     $file = composerPackageConfigProviderRuntimeFile('invalid.php');
-    file_put_contents($file, "<?php\n\ndeclare(strict_types=1);\n\nreturn 'invalid';\n");
+    file_put_contents($file, '<?php return ' . var_export($payload, true) . ';');
 
     try {
         expect(fn () => (new ComposerPackageConfigProvider($file))->classes())
@@ -79,7 +79,10 @@ it('rejects invalid generated provider files', function () {
     } finally {
         removeComposerPackageConfigProviderRuntimeFile($file);
     }
-});
+})->with([
+    'non-array' => ['invalid'],
+    'empty class name after namespace separators' => [['\\']],
+]);
 
 final class ComposerPackageConfigProviderFirstFixture extends ConfigProvider
 {

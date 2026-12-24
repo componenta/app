@@ -34,9 +34,7 @@ function applicationBuildTestStore(): BuildStore
 afterEach(function (): void {
     foreach (ApplicationBuildTestStorage::$roots as $root) {
         if (!is_dir($root)) { continue; }
-        $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($entries as $entry) { $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname()); }
-        rmdir($root);
+        (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
     }
     ApplicationBuildTestStorage::$roots = [];
 });

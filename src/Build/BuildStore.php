@@ -12,7 +12,10 @@ use RuntimeException;
 use stdClass;
 use Throwable;
 
-/** Publishes a complete generation with one atomic current-pointer replacement. */
+/**
+ * Publishes a complete generation with one atomic current-pointer replacement.
+ * @phpstan-import-type ArtifactIndex from BuildContext
+ */
 final class BuildStore
 {
     private const int VERSION = 2;
@@ -35,6 +38,17 @@ final class BuildStore
         if ($directory === '' || ($identity !== null && trim($identity) === '')) {
             throw new InvalidArgumentException('Build directory and supplied identity must be non-empty.');
         }
+        $this->requiredArtifacts = self::requiredIds($requiredArtifacts);
+        $this->directory = self::anchorDirectory($directory);
+        $this->owner = new stdClass();
+    }
+
+    /**
+     * @param array<array-key, mixed> $requiredArtifacts
+     * @return list<string>
+     */
+    private static function requiredIds(array $requiredArtifacts): array
+    {
         if (!array_is_list($requiredArtifacts)) {
             throw new InvalidArgumentException('Required artifacts must be a list of artifact IDs.');
         }
@@ -46,9 +60,8 @@ final class BuildStore
             // Copy scalar values instead of retaining caller-owned reference slots.
             $policy[$id] = $id;
         }
-        $this->requiredArtifacts = array_values($policy);
-        $this->directory = self::anchorDirectory($directory);
-        $this->owner = new stdClass();
+
+        return array_values($policy);
     }
 
     public function begin(): BuildContext
@@ -92,18 +105,19 @@ final class BuildStore
 
         $directory = $this->generationDirectory($generation);
         $manifest = PhpMapFile::read($directory . '/' . self::MANIFEST_FILE);
+        $artifacts = $manifest['artifacts'] ?? null;
         if (($manifest['version'] ?? null) !== self::VERSION
             || ($manifest['generation'] ?? null) !== $generation
-            || !array_key_exists('identity', $manifest ?? [])
+            || !array_key_exists('identity', $manifest)
             || (!is_string($manifest['identity']) && $manifest['identity'] !== null)
             || $manifest['identity'] !== $this->identity
-            || !self::validArtifacts($manifest['artifacts'] ?? null)
+            || !self::validArtifacts($artifacts)
         ) {
             return $this->unavailable();
         }
 
-        $prepared = new PreparedBuild($directory, $generation, $manifest['artifacts'], $this->requiredArtifacts);
-        $this->requireArtifacts($prepared, $manifest['artifacts']);
+        $prepared = new PreparedBuild($directory, $generation, $artifacts, $this->requiredArtifacts);
+        $this->requireArtifacts($prepared, $artifacts);
 
         return $prepared;
     }
@@ -120,7 +134,10 @@ final class BuildStore
         PhpMapFile::remove($this->directory . '/current.json');
     }
 
-    /** Mutable selection is data, so another process's publish never depends on OPcache freshness. */
+    /**
+     * Mutable selection is data, so another process's publish never depends on OPcache freshness.
+     * @return array<array-key, mixed>|null
+     */
     private function readCurrent(): ?array
     {
         $file = $this->directory . '/current.json';
@@ -160,6 +177,7 @@ final class BuildStore
         return null;
     }
 
+    /** @param ArtifactIndex $artifacts */
     private function requireArtifacts(PreparedBuild $prepared, array $artifacts): void
     {
         foreach ($this->requiredArtifacts as $id) {
@@ -203,6 +221,7 @@ final class BuildStore
         return rtrim($base, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $relative;
     }
 
+    /** @phpstan-assert-if-true ArtifactIndex $artifacts */
     private static function validArtifacts(mixed $artifacts): bool
     {
         if (!is_array($artifacts)) {

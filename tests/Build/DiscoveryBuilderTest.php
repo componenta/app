@@ -55,9 +55,7 @@ it('replays every declaration with its file and modifiers without reading source
             ->and($rows())->toBe($expected)
             ->and($iterator->count())->toBe(5);
     } finally {
-        $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($entries as $entry) { $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname()); }
-        rmdir($root);
+        (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
     }
 });
 
@@ -84,8 +82,6 @@ it('keeps the previous discovery map intact when reading the source fails', func
         expect($store->load()->generation)->toBe($old->generation)
             ->and($store->load()->read(ConfigKey::DISCOVERY_ARTIFACT))->toBe(['old']);
     } finally {
-        $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($entries as $entry) { $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname()); }
-        rmdir($root);
+        (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
     }
 });

@@ -21,8 +21,8 @@ abstract class Bootloader implements BootloaderInterface
 {
     use ScopedBootloaderSupport;
 
-    protected BootContext $context;
-    protected CallableInvokerInterface $invoker;
+    final protected BootContext $context;
+    final protected CallableInvokerInterface $invoker;
 
     protected Config $config {
         get => $this->context->container->config;

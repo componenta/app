@@ -31,18 +31,7 @@ function removeContainerCompositionRoot(string $root): void
         return;
     }
 
-    $files = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
-        RecursiveIteratorIterator::CHILD_FIRST,
-    );
-    foreach ($files as $file) {
-        if (!$file instanceof SplFileInfo) {
-            throw new RuntimeException('Unexpected container composition test filesystem entry.');
-        }
-
-        $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
-    }
-    rmdir($root);
+    (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
 }
 
 it('passes one ConfigComposition to the same DI ContainerFactory in every environment', function (): void {

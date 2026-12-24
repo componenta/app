@@ -110,9 +110,7 @@ it('builds with fresh providers before container creation without executing boot
             ->and($first->read(ConfigKey::CONFIG_PROVIDERS_ARTIFACT))->toBe([BuildRunnerInitialProvider::class])
             ->and(getcwd())->toBe($previousDirectory);
     } finally {
-        $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($entries as $entry) { $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname()); }
-        rmdir($root);
+        (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
     }
 });
 
@@ -163,9 +161,7 @@ it('cleans without loading a broken environment and retains pinned artifacts', f
             ->and($pinned->read('test.data'))->toBe(['value' => 'published'])
             ->and(file_get_contents($root . '/.env'))->toBe('THIS IS NOT A VALID ENVIRONMENT ASSIGNMENT');
     } finally {
-        $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($entries as $entry) { $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname()); }
-        rmdir($root);
+        (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
     }
 });
 
@@ -192,9 +188,7 @@ it('does not bypass required artifact readers when core discovery is invalid', f
         $store->publish($empty);
         expect(ConfigFactory::create($paths, $definition, $environment, requiredArtifacts: ['test.required'])->discovered->count())->toBe(0);
     } finally {
-        $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($entries as $entry) { $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname()); }
-        rmdir($root);
+        (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
     }
 });
 
@@ -213,8 +207,6 @@ it('rejects a runtime source override conflicting with required artifacts but pe
         $prepared = ApplicationBuildRunner::build($paths, $definition, $environment, requiredArtifacts: ['test.added']);
         expect($prepared->read('test.added'))->toBe(['registered' => true]);
     } finally {
-        $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-        foreach ($entries as $entry) { $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname()); }
-        rmdir($root);
+        (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
     }
 });

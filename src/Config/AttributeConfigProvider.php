@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace Componenta\App\Config;
 
+use Componenta\App\Internal\ConfigProviderDiscovery;
 use Componenta\ClassFinder\ClassIteratorInterface;
 use Componenta\Config\Exception\ConfigException;
-use Componenta\Reflection\Reflection;
-use Throwable;
 use ReflectionClass;
+use Throwable;
 
 final readonly class AttributeConfigProvider implements DiscoveryAwareConfigProviderInterface
 {
     /** @var list<class-string>|null */
     private ?array $providerClasses;
 
+    /** @param list<class-string>|null $providerClasses */
     public function __construct(
         private ?ClassIteratorInterface $discovered = null,
         ?array $providerClasses = null,
@@ -22,7 +23,7 @@ final readonly class AttributeConfigProvider implements DiscoveryAwareConfigProv
         // Retain structural membership/order without caller-owned reference slots.
         $this->providerClasses = $providerClasses === null
             ? null
-            : array_map(static fn (mixed $class): mixed => $class, $providerClasses);
+            : array_map(static fn ($class) => $class, $providerClasses);
     }
 
     public function withDiscovered(?ClassIteratorInterface $discovered): static
@@ -80,7 +81,7 @@ final readonly class AttributeConfigProvider implements DiscoveryAwareConfigProv
         }
     }
 
-    /** @return iterable<ReflectionClass<object>> */
+    /** @return iterable<ReflectionClass<covariant object>> */
     private function providers(): iterable
     {
         if ($this->providerClasses !== null) {
@@ -89,20 +90,8 @@ final readonly class AttributeConfigProvider implements DiscoveryAwareConfigProv
             }
             return;
         }
-        if ($this->discovered === null) {
-            return;
-        }
-
-        $seen = [];
-        foreach ($this->discovered as $class) {
-            $key = strtolower(ltrim($class->fullyQualifiedName, '\\'));
-            if (isset($seen[$key])) {
-                continue;
-            }
-            $seen[$key] = true;
-            if (Reflection::hasMetadata($class->reflector, AsConfig::class)) {
-                yield $class->reflector;
-            }
+        if ($this->discovered !== null) {
+            yield from ConfigProviderDiscovery::find($this->discovered);
         }
     }
 }

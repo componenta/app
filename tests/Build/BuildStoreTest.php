@@ -10,11 +10,7 @@ use Componenta\App\Build\BuildStore;
 function removeBuildStoreTestRoot(string $root): void
 {
     if (!is_dir($root)) { return; }
-    $entries = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
-    foreach ($entries as $entry) {
-        $entry->isDir() && !$entry->isLink() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
-    }
-    rmdir($root);
+    (new \Symfony\Component\Filesystem\Filesystem())->remove($root);
 }
 
 it('publishes complete generations and pins readers across rebuild and clean', function (): void {

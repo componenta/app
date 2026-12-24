@@ -6,7 +6,10 @@ namespace Componenta\App\Internal;
 
 use InvalidArgumentException;
 
-/** @internal Versioned envelope for independently published discovery and boot maps. */
+/**
+ * @internal Versioned envelope for independently published discovery and boot maps.
+ * @phpstan-type Envelope array{version: int, generation: string, payload: array<array-key, mixed>}
+ */
 final class BuildArtifact
 {
     public const int VERSION = 1;
@@ -16,7 +19,10 @@ final class BuildArtifact
         return bin2hex(random_bytes(16));
     }
 
-    /** @return array{version: int, generation: string, payload: array} */
+    /**
+     * @param array<array-key, mixed> $payload
+     * @return Envelope
+     */
     public static function wrap(string $generation, array $payload): array
     {
         if (!self::validGeneration($generation)) {
@@ -26,7 +32,10 @@ final class BuildArtifact
         return ['version' => self::VERSION, 'generation' => $generation, 'payload' => $payload];
     }
 
-    /** @return array{version: int, generation: string, payload: array}|null */
+    /**
+     * @param array<array-key, mixed>|null $map
+     * @return Envelope|null
+     */
     public static function unwrap(?array $map): ?array
     {
         if ($map === null
