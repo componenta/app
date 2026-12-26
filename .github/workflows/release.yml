@@ -36,7 +36,8 @@ jobs:
           chmod +x /usr/local/bin/composer
       - name: Verify minimum PHP version
         if: matrix.php == '8.5.13'
-        run: php -r 'printf("PHP %s\n", PHP_VERSION); exit(PHP_VERSION === "8.5.13" ? 0 : 1);'
+        run: |
+          php -r 'printf("PHP %s\n", PHP_VERSION); exit(PHP_VERSION === "8.5.13" ? 0 : 1);'
       - uses: actions/checkout@v7
       - run: composer validate --strict
       - run: composer install --no-interaction --prefer-dist
