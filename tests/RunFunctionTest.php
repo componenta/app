@@ -32,9 +32,8 @@ function removeRunFunctionProjectRoot(string $path): void
 }
 
 describe('run function', function () {
-    it('loads the project container and runs the scoped application', function (): void {
+    it('runs the scoped application and propagates an explicit process exit code', function (?int $code): void {
         $root = createRunFunctionProjectRoot('success');
-        $previousDirectory = getcwd();
 
         file_put_contents($root . '/config/container.php', <<<'PHP'
 <?php
@@ -65,7 +64,7 @@ return new class implements ContainerInterface {
                         {
                             file_put_contents(getcwd() . '/run.marker', '1');
 
-                            return null;
+                            return TEST_APP_EXIT_CODE;
                         }
                     };
                 }
@@ -97,19 +96,44 @@ return new class implements ContainerInterface {
     }
 };
 PHP);
+        file_put_contents($root . '/entry.php', <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+require $argv[1];
+
+define('TEST_APP_EXIT_CODE', $argv[2] === 'null' ? null : (int) $argv[2]);
+
+Componenta\App\run(Componenta\App\Scope::CLI, new Componenta\Stdlib\PathResolver(__DIR__));
+file_put_contents(__DIR__ . '/continued.marker', '1');
+PHP);
 
         try {
-            run(Scope::CLI, new PathResolver($root));
-
-            expect($root . '/run.marker')->toBeFile();
-        } finally {
-            if ($previousDirectory !== false) {
-                chdir($previousDirectory);
+            $process = proc_open(
+                [PHP_BINARY, $root . '/entry.php', dirname(__DIR__) . '/vendor/autoload.php', $code === null ? 'null' : (string) $code],
+                [1 => ['pipe', 'w'], 2 => ['redirect', 1]],
+                $pipes,
+                $root,
+            );
+            if (!is_resource($process)) {
+                throw new RuntimeException('Unable to run the application entrypoint.');
+            }
+            try {
+                $output = stream_get_contents($pipes[1]);
+            } finally {
+                fclose($pipes[1]);
+                $exitCode = proc_close($process);
             }
 
+            expect($output)->toBe('')
+                ->and($exitCode)->toBe($code ?? 0)
+                ->and($root . '/run.marker')->toBeFile()
+                ->and(is_file($root . '/continued.marker'))->toBe($code === null);
+        } finally {
             removeRunFunctionProjectRoot($root);
         }
-    });
+    })->with(['null' => [null], 'zero' => [0], 'nonzero' => [17]]);
 
     it('requires the project container file to return a PSR-11 container', function (): void {
         $root = createRunFunctionProjectRoot('invalid-container');

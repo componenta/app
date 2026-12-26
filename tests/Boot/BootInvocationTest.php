@@ -337,6 +337,12 @@ final class BootParameterReferenceFixture
     {
         self::$received = $value;
     }
+
+    /** @param array<string, mixed> $value */
+    public static function acceptOptions(array $value): void
+    {
+        self::$received = $value;
+    }
 }
 
 it('detaches boot argument reference slots while preserving object identity and reusable metadata', function (): void {
@@ -373,4 +379,28 @@ it('detaches boot argument reference slots while preserving object identity and 
     );
     $runner($second)->run([$literal]);
     expect(BootParameterReferenceFixture::$received)->toBe($first);
+});
+
+it('keeps captured nested boot arguments after the caller changes their references', function (): void {
+    $label = 'original';
+    $service = new stdClass();
+    $settings = ['label' => &$label, 'service' => $service];
+    $params = ['value' => ['settings' => &$settings]];
+    $attribute = new Boot(params: $params);
+    $invocation = new \Componenta\App\Boot\BootInvocation(
+        class: BootParameterReferenceFixture::class,
+        method: 'acceptOptions',
+        params: $params,
+    );
+
+    $label = 'later';
+    $settings['service'] = new stdClass();
+
+    $expected = ['settings' => ['label' => 'original', 'service' => $service]];
+    expect($attribute->params)->toBe(['value' => $expected])
+        ->and($invocation->params)->toBe(['value' => $expected]);
+
+    $runner = new BootInvocationRunner(new BootInvocationTestContainer([]), new BootInvocationTestExecutor());
+    $runner->run([$invocation]);
+    expect(BootParameterReferenceFixture::$received)->toBe($expected);
 });

@@ -22,10 +22,6 @@ final readonly class BootInvocation
         public int $priority = 0,
         array $params = [],
     ) {
-        $snapshot = [];
-        foreach ($params as $key => $value) {
-            $snapshot[$key] = $value;
-        }
-        $this->params = $snapshot;
+        $this->params = BootParameterSnapshot::copy($params);
     }
 }

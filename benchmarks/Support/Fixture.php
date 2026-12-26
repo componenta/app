@@ -44,18 +44,24 @@ final class BenchmarkState
 {
     public static int $bootCalls = 0;
     public static int $autoloads = 0;
+    public static int $invocations = 0;
+    public static ?int $lastArgument = null;
 
     public static function invoke(int $value): void
     {
-        if ($value !== 42) {
-            throw new LogicException('Invalid benchmark parameter.');
-        }
+        ++self::$invocations;
+        self::$lastArgument = $value;
     }
 }
 
 final class BenchmarkApp implements AppInterface
 {
-    public function configure(): void {}
+    public static int $configurations = 0;
+
+    public function configure(): void
+    {
+        ++self::$configurations;
+    }
 
     public function run(): int
     {
@@ -65,7 +71,7 @@ final class BenchmarkApp implements AppInterface
 
 final readonly class BenchmarkTarget
 {
-    public function __construct(private BenchmarkApp $app) {}
+    public function __construct(public BenchmarkApp $app) {}
 
     public function configure(): void
     {
@@ -157,15 +163,15 @@ final class Fixture
             ConfigKey::APPLICATIONS => [Scope::HTTP->value => BenchmarkApp::class],
             ConfigKey::BOOT_TARGET_ADAPTERS => [BenchmarkTargetAdapter::class],
             ConfigKey::BOOTLOADERS => [BenchmarkBootloader::class],
-            'bench.value' => 42,
-            ConfigKey::DEPENDENCIES => [ConfigKey::SERVICES => ['bench.entry' => 42]],
+            'bench.value' => 44,
+            ConfigKey::DEPENDENCIES => [ConfigKey::SERVICES => ['bench.entry' => 43]],
         ];
     }
 
     public static function runtimeContainer(): ContainerValue
     {
         $composition = (new RuntimeConfigFactory())->create(
-            new Environment(['BENCH_VALUE' => '42']),
+            new Environment(['BENCH_VALUE' => '45']),
             new ConfigProvider(),
             self::runtimeConfig(...),
         );
